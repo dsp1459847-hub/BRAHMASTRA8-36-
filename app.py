@@ -4,10 +4,10 @@ import numpy as np
 from datetime import timedelta
 from collections import Counter
 
-st.set_page_config(page_title="MAYA AI - Power Investment Engine", layout="wide")
+st.set_page_config(page_title="MAYA AI - Power Engine", layout="wide")
 
-st.title("MAYA AI 🧩: 3-Part Power Investment Engine")
-st.markdown("Yeh system Final Numbers ko unki **Takat (Strength)** ke hisaab se 3 hisson mein baant-ta hai aur unka **Win Percentage (%)** nikalta hai, taaki aap apna paisa sahi jagah invest kar sakein.")
+st.title("MAYA AI 🧩: 3-Part Power Engine (Exact Numbers)")
+st.markdown("Yeh system final numbers ko unki **Takat (%)** ke hisaab se 3 hisson mein baant kar exact **Ank (Numbers)** screen par dikhata hai.")
 
 # --- 1. Sidebar ---
 st.sidebar.header("📁 Data Settings")
@@ -36,8 +36,6 @@ if uploaded_file is not None:
         # --- 3. LOGIC FUNCTIONS ---
         def get_sub_parts_and_elim(past_list, limit):
             past_list = [int(x) for x in past_list if pd.notna(x)]
-            
-            # Scores for Ranking
             scores = {n: 0 for n in range(100)}
             eliminated = set()
             
@@ -61,7 +59,6 @@ if uploaded_file is not None:
                 "M1": medium[0:11], "M2": medium[11:22], "M3": medium[22:33],
                 "L1": low[0:11],    "L2": low[11:22],   "L3": low[22:34]
             }
-            
             return sub_parts, list(eliminated), scores
 
         def get_part_name(num, sub_parts_dict):
@@ -78,13 +75,9 @@ if uploaded_file is not None:
         valid_dates = filtered_df.dropna(subset=[target_shift_name])['DATE'].tolist()
         test_dates = valid_dates[-30:] if len(valid_dates) > 30 else valid_dates
         
-        hit_history = {
-            "High": {"H1": 0, "H2": 0, "H3": 0},
-            "Medium": {"M1": 0, "M2": 0, "M3": 0},
-            "Low": {"L1": 0, "L2": 0, "L3": 0}
-        }
+        hit_history = {"High": {"H1": 0, "H2": 0, "H3": 0}, "Medium": {"M1": 0, "M2": 0, "M3": 0}, "Low": {"L1": 0, "L2": 0, "L3": 0}}
         
-        with st.spinner("🔍 Takatvar Hisson ki Calculation ho rahi hai..."):
+        with st.spinner("Takatvar Ank (Numbers) nikaale jaa rahe hain..."):
             for t_date in test_dates:
                 past_df = filtered_df[filtered_df['DATE'] < t_date]
                 if len(past_df) < 15: continue
@@ -106,24 +99,16 @@ if uploaded_file is not None:
         best_M = max(hit_history["Medium"], key=hit_history["Medium"].get)
         best_L = max(hit_history["Low"], key=hit_history["Low"].get)
 
-        # --- 5. LIVE CALCULATION FOR TODAY ---
+        # --- 5. LIVE CALCULATION ---
         past_for_today = filtered_df[target_shift_name].tolist()
         today_sub_parts, elim_today, today_scores = get_sub_parts_and_elim(past_for_today, max_limit)
         
-        # 1. Get Base 33 Numbers
-        initial_33_numbers = today_sub_parts[best_H] + today_sub_parts[best_M] + today_sub_parts[best_L]
+        initial_33 = today_sub_parts[best_H] + today_sub_parts[best_M] + today_sub_parts[best_L]
+        jackpot_numbers = [n for n in initial_33 if n in elim_today]
         
-        # 2. Find Jackpot (Red) Numbers (Which are in initial_33 AND eliminated)
-        jackpot_numbers = [n for n in initial_33_numbers if n in elim_today]
-        
-        # 3. RANKING THE FINAL 33 NUMBERS (Money Management Logic)
-        # Inko unke pichle 30 din ke score ke hisaab se rank karte hain
-        ranked_final_list = sorted(initial_33_numbers, key=lambda x: today_scores[x], reverse=True)
-        
-        # Divide into 3 Parts
+        ranked_final_list = sorted(initial_33, key=lambda x: today_scores[x], reverse=True)
         part_1, part_2, part_3 = chunk_3(ranked_final_list)
         
-        # Calculate Power Percentages
         score_p1 = sum([today_scores[n] for n in part_1])
         score_p2 = sum([today_scores[n] for n in part_2])
         score_p3 = sum([today_scores[n] for n in part_3])
@@ -133,50 +118,43 @@ if uploaded_file is not None:
         pct_p2 = (score_p2 / total_score * 100) if total_score > 0 else 33.33
         pct_p3 = (score_p3 / total_score * 100) if total_score > 0 else 33.33
 
-        # HTML Formatter for display
-        def render_html_numbers(num_list):
-            num_list.sort()
-            html_str = "<div style='font-size: 20px; line-height: 2; word-spacing: 12px;'>"
-            for n in num_list:
-                n_str = f"{n:02d}"
-                if n in jackpot_numbers:
-                    # LAL RANG BOLD for Jackpot Trap Numbers
-                    html_str += f"<span style='color: #FF4B4B; border: 2px solid #FF4B4B; padding: 4px; border-radius: 5px; font-weight: bold;'>{n_str}</span> "
+        # HTML Formatter for exact numbers
+        def format_numbers(nums, jackpots):
+            nums.sort()
+            result = ""
+            for n in nums:
+                if n in jackpots:
+                    result += f"<span style='color:red; font-size:22px; font-weight:bold; border:2px solid red; padding:2px; margin:2px; border-radius:4px;'>{n:02d}</span> "
                 else:
-                    html_str += f"<span style='color: white;'>{n_str}</span> "
-            html_str += "</div>"
-            return html_str
+                    result += f"<span style='font-size:20px; font-weight:bold; padding:2px; margin:2px;'>{n:02d}</span> "
+            return result
 
         # --- 6. DISPLAY RESULTS ---
         st.markdown("---")
-        st.header(f"💰 Power Investment Breakdown ({target_date_next.strftime('%d %B %Y')})")
-        st.write("Niche final numbers ko unki andar ki takat ke hisaab se 3 hisson mein baanta gaya hai. **LAL (RED)** color wale numbers 'Jackpot Trap' hain (Khatarnak par profitable).")
-
-        c1, c2, c3 = st.columns(3)
+        st.header(f"💰 Final Anks (Numbers) for {target_date_next.strftime('%d %B %Y')}")
         
-        with c1:
-            st.success(f"### 🏆 PART 1 (Top Power)\n**Win Chance: {pct_p1:.1f}%**")
-            st.write("*(Sabse majboot numbers. Yahan heavy risk liya ja sakta hai)*")
-            st.markdown(render_html_numbers(part_1), unsafe_allow_html=True)
+        col1, col2, col3 = st.columns(3)
+        
+        with col1:
+            st.success(f"### 🥇 PART 1 (Top Power)\n**Power: {pct_p1:.1f}%**\n\n*(In anko par maximum focus karein)*")
+            st.markdown(format_numbers(part_1, jackpot_numbers), unsafe_allow_html=True)
             
-        with c2:
-            st.warning(f"### ⚡ PART 2 (Mid Power)\n**Win Chance: {pct_p2:.1f}%**")
-            st.write("*(Average majboot. Yahan backup balance rakhna chahiye)*")
-            st.markdown(render_html_numbers(part_2), unsafe_allow_html=True)
+        with col2:
+            st.warning(f"### 🥈 PART 2 (Mid Power)\n**Power: {pct_p2:.1f}%**\n\n*(Backup numbers)*")
+            st.markdown(format_numbers(part_2, jackpot_numbers), unsafe_allow_html=True)
             
-        with c3:
-            st.info(f"### ❄️ PART 3 (Low Power)\n**Win Chance: {pct_p3:.1f}%**")
-            st.write("*(Normal numbers. Yahan sirf investment recover karne ka risk lein)*")
-            st.markdown(render_html_numbers(part_3), unsafe_allow_html=True)
+        with col3:
+            st.info(f"### 🥉 PART 3 (Low Power)\n**Power: {pct_p3:.1f}%**\n\n*(Low risk numbers)*")
+            st.markdown(format_numbers(part_3, jackpot_numbers), unsafe_allow_html=True)
 
         st.markdown("---")
         if jackpot_numbers:
-            st.error(f"### 🚨 JACKPOT ALERT ({len(jackpot_numbers)} Numbers)")
-            st.write("Dhyan Dein: Upar diye gaye **LAL (RED)** numbers par nazar rakhein. Yeh operators ke trap numbers hain!")
-            st.write(", ".join([f"{n:02d}" for n in sorted(jackpot_numbers)]))
+            st.error(f"### 🚨 JACKPOT TRAP NUMBERS ({len(jackpot_numbers)})")
+            st.write("Jo numbers upar **LAL (RED)** rang mein dabbe (box) ke andar hain, unpar khas dhyan rakhna.")
+            st.markdown(format_numbers(jackpot_numbers, jackpot_numbers), unsafe_allow_html=True)
 
     except Exception as e:
-        st.error(f"Error processing data: {e}")
+        st.error(f"Error: {e}")
 else:
-    st.info("👈 Data upload karein aur Target Shift select karein.")
-          
+    st.info("👈 Please upload data.")
+                
